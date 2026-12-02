@@ -42,7 +42,7 @@ A charitable account (DAF) holding assets, with advisory privileges assigned to 
 | restrictions | list | Fund-level grant restrictions, if any |
 
 ### 2.3 GrantRequest
-A donor's recommendation that a fund make a grant to a charity.
+A donor's recommendation that a fund make a grant to a charity org.
 
 | Attribute | Type | Notes |
 |-----------|------|-------|
