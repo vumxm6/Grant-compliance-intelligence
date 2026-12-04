@@ -1,8 +1,8 @@
 # Copy to config.yaml and fill placeholders. No product-specific module names.
 
 project:
-  name: "<project-name>"
-  domain: "<bounded-context>"
+  name: "Grant-Compliance-Intelligence"
+  domain: "grant-compliance-intelligence"
 
 modules:
   api: "<api-module-root>"
