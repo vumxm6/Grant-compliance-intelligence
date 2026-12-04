@@ -1,71 +1,96 @@
-# Grant Compliance Intelligence Platform
+# Claude Code starter kit
 
-An ontology-driven platform that supports compliance review of Donor-Advised Fund (DAF) grant recommendations, modeled on the Vanguard Charitable grant approval process.
+Self-contained **12-command** factory (11 public + `/close-eval-gaps`). API stack: Java 21 / Spring Boot 3 (`/implement-api --java`) or Python 3.11 / FastAPI (`/implement-api --python`), plus Next.js.
 
-> **Status:** Initial scaffold. Rules and thresholds are illustrative and must be validated by Compliance and Legal before any production use.
+## Install (manual copy)
 
-## Purpose
+```bash
+ASSETS="$(cd "$(dirname "$0")" && pwd)"
 
-Donors recommend grants from their funds to charities. Before money moves, each request must be checked against IRS requirements, internal policy, and sanctions/risk screens. Today much of this is manual and inconsistent. This project defines a shared domain model and a transparent rule set so that checks are automated where safe, and explained and routed to human reviewers where not.
+cp -R "$ASSETS/.claude" ./
+cp "$ASSETS/CLAUDE.md" ./
+cp "$ASSETS/KIT-SCOPE.md" ./
+cp "$ASSETS/CONFIG-CHECKLIST.md" ./
+cp -R "$ASSETS/.githooks" ./
+cp -R "$ASSETS/tools" ./
+cp -R "$ASSETS/scripts" ./
+cp "$ASSETS/requirements.txt" ./
+chmod +x scripts/*.sh
+cp -R "$ASSETS/java_master_templates" ./
+cp -R "$ASSETS/java_test_templates" ./
+cp -R "$ASSETS/python_master_templates" ./
+cp -R "$ASSETS/python_test_templates" ./
+cp -R "$ASSETS/evals" ./
+cp -R "$ASSETS/docs/harness" docs/harness/
+cp -R "$ASSETS/docs/architecture" docs/architecture/
+cp "$ASSETS/docs/harness/progress.blank.md" docs/harness/progress.md
 
-## Project Documents
-
-| File | Contents |
-|------|----------|
-| [problem-statement.md](problem-statement.md) | Business context, pain points, goals, scope, success metrics |
-| [ontology.md](ontology.md) | Entities, attributes, relationships, enumerations, lifecycle states |
-| [business-rules.md](business-rules.md) | Catalog of compliance rules with IDs, conditions, outcomes, severity |
-
-## Core Entities
-
-`Donor` · `Fund` · `GrantRequest` · `Charity` · `ComplianceRule` · `Reviewer`
-
-## High-Level Flow
-
-```
-Donor submits GrantRequest
-        │
-        ▼
-Validate Fund & Donor standing ──► Verify Charity eligibility
-        │                                   │
-        └──────────────┬────────────────────┘
-                       ▼
-          Evaluate ComplianceRules
-        ┌──────────────┼───────────────┐
-        ▼              ▼               ▼
-   Auto-approve   Route to Reviewer   Auto-reject
-        │              │               │
-        └──────► Decision + audit trail ◄┘
-                       │
-                       ▼
-                Payment released
+git config core.hooksPath .githooks
 ```
 
-## Planned Structure
+If this checkout contains `.claude/worktrees/`, do not copy that directory. It is a local git worktree, not kit content.
 
+Merge `.claude/config.yaml.example` → `.claude/config.yaml`. See [CONFIG-CHECKLIST.md](CONFIG-CHECKLIST.md).
+
+## Python tooling
+
+**Python 3.9+** is required for kit scripts under `scripts/` and `tools/design/`.
+
+| Script | Dependencies | Used by |
+|--------|--------------|---------|
+| `scripts/intake-safety-scan.py` | stdlib only | `/generate-brd`, untrusted `/expand-test-coverage` intake |
+| `tools/design/capture-reference.py` | Playwright (optional) | `/generate-ui-design` URL capture — fallback: supply `screenshot_path` |
+| `tools/templates/render_check.py` | Jinja2, PyYAML | `/implement-api --java` or `--python` |
+
+After copying the kit:
+
+```bash
+python3 -m venv .venv          # optional but recommended
+source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+playwright install chromium    # skip if you will not use URL capture
 ```
-grant-compliance-intelligence-platform/
-├── README.md
-├── problem-statement.md
-├── ontology.md
-├── business-rules.md
-├── data/            # sample/synthetic data only (future)
-├── rules-engine/    # machine-readable rule definitions (future)
-└── docs/            # architecture, decisions (future)
+
+Verify:
+
+```bash
+python3 scripts/intake-safety-scan.py docs/harness   # exit 0 = clean
+python3 tools/design/capture-reference.py --help
 ```
 
-## Guiding Principles
+## Commands (12)
 
-1. **Explainability:** every decision cites the rules that produced it.
-2. **Human in the loop:** ambiguous or high-risk cases always go to a Reviewer.
-3. **Auditability:** immutable record of inputs, rule versions, and outcomes.
-4. **Data minimization:** no government IDs, card numbers, or similar sensitive identifiers in this platform's data model or sample data. Use synthetic data only during development.
-5. **Rules as data:** rules are versioned and effective-dated, not hard-coded.
+| # | Command | Primary |
+|---|---------|---------|
+| 1 | `/generate-brd` | requirements-agent |
+| 2 | `/propose-architecture` | planner-agent |
+| 3 | `/plan-sprint` | planner-agent |
+| 4 | `/generate-ui-design` | frontend-agent |
+| 5 | `/implement-api` | backend-agent |
+| 6 | `/implement-ui` | frontend-agent |
+| 7 | `/expand-test-coverage` | quality-agent |
+| 8 | `/run-tests` | quality-agent |
+| 9 | `/run-eval` | quality-agent |
+| 10 | `/close-eval-gaps` | orchestrator-agent |
+| 11 | `/review-changes` | code-review-agent |
+| 12 | `/application-summary` | documentation-agent |
 
-## Next Steps
+Flow: [CLAUDE-FLOW.md](CLAUDE-FLOW.md). Scope: [KIT-SCOPE.md](KIT-SCOPE.md). Command index: [.claude/commands/README.md](.claude/commands/README.md).
 
-- [ ] Validate rule catalog with Compliance/Legal
-- [ ] Define data sources (charity eligibility, sanctions lists)
-- [ ] Draft machine-readable rule schema
-- [ ] Build synthetic dataset and first rule-evaluation prototype
-- [ ] Design reviewer workbench and audit log
+## Skills (14)
+
+Under `.claude/skills/<name>/SKILL.md`. Pipeline-critical: `quality`, `playwright-e2e`, `eval-suite`, `api`, `br-coverage`, `jacoco-coverage`.
+
+## Lab flow
+
+1. Fill config (see CONFIG-CHECKLIST.md)
+2. `/generate-brd` → **BRD Accepted**
+3. `/propose-architecture` → copy config bindings
+4. `/plan-sprint` → **Approved**
+5. `/generate-ui-design` ∥ `/implement-api`
+6. `/implement-ui` with `mockup_path`
+7. `/expand-test-coverage` → test-package **Approved**
+8. `bash scripts/run-local-stack.sh` && `bash scripts/verify-stack-health.sh`
+9. `/run-tests` → `/run-eval` → `/close-eval-gaps` → `/review-changes` → `/application-summary`
+
+**Outcome:** Running, validated application — stack healthy, tests green, fix-queue closed.
