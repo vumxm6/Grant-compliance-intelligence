@@ -1,0 +1,62 @@
+implementation_module_root: modules/api
+package_base: com.grantcompliance.portal
+class_name: GrantSubmission
+table_name: grant_submission
+resource_path: grant-submissions
+pk_column: id
+pk_type: String
+api_version: v1
+fields:
+  - {name: id, java_type: String, primary_key: true}
+  - {name: amount, java_type: java.math.BigDecimal}
+  - {name: organization, java_type: String, not_blank: true}
+  - {name: purpose, java_type: String, not_blank: true}
+  - {name: donorUsername, java_type: String}
+  - {name: submittedOn, java_type: java.time.LocalDate}
+  - {name: outcome, java_type: String}
+  - {name: riskLevel, java_type: String}
+  - {name: rulesApplied, java_type: String}
+  - {name: failedRules, java_type: String}
+  - {name: failedRuleDetails, java_type: String}
+story_id: S1-API
+situations:
+  - case_id: TC-API-035
+    rule_id: FR-009
+    kind: positive
+    slug: tc_api_035_history_returns_outcome_risk_level_failed_rules
+    target: controller
+    input: "two submissions: 15000 Red Cross and 30000 Red Cross, both disaster relief"
+    path: "GET /api/v1/grant-submissions (plain controller call, in-memory repository)"
+    expected: "list of 2 entries carrying outcome, riskLevel and failedRules"
+  - case_id: TC-API-038
+    rule_id: FR-004
+    kind: positive
+    slug: tc_api_038_post_valid_grant_returns_201_approved_low
+    target: controller
+    input: "amount 15000, organization Red Cross, purpose disaster relief"
+    path: "POST /api/v1/grant-submissions (plain controller call, in-memory repository)"
+    expected: "status 201, outcome Approved, riskLevel Low, failedRules empty"
+  - case_id: TC-API-039
+    rule_id: FR-005
+    kind: negative
+    slug: tc_api_039_post_30000_returns_201_rejected_high
+    target: controller
+    input: "amount 30000, organization Red Cross, purpose disaster relief"
+    path: "POST /api/v1/grant-submissions (plain controller call, in-memory repository)"
+    expected: "status 201, outcome Rejected, riskLevel High, failedRules contains BR-001"
+  - case_id: TC-API-033
+    rule_id: BR-009
+    kind: positive
+    slug: tc_api_033_approved_submission_persisted
+    target: service
+    input: "amount 15000, organization Red Cross, purpose disaster relief"
+    path: "GrantSubmissionService.create (in-memory repository)"
+    expected: "persisted row outcome Approved, rulesApplied BR-001,BR-002,BR-003,BR-004, failedRules empty"
+  - case_id: TC-API-034
+    rule_id: BR-009
+    kind: positive
+    slug: tc_api_034_rejected_submission_persisted
+    target: service
+    input: "amount 30000, organization Red Cross, purpose disaster relief"
+    path: "GrantSubmissionService.create (in-memory repository)"
+    expected: "persisted row outcome Rejected, failedRules BR-001, failedRuleDetails amount limit text"

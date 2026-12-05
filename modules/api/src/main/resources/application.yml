@@ -1,0 +1,29 @@
+# Behavior: NFR-004 (no credentials in source), NFR-002 (annual limit configurable), ASSUMPTION-API-01
+# Auth values are placeholders WITHOUT defaults. When the env vars are unset Spring leaves the literal
+# placeholder text, which AuthProperties validation rejects (startup fails naming the env var; NFR-004).
+spring:
+  application:
+    name: grant-compliance-api
+  datasource:
+    url: ${GRANT_DB_URL:jdbc:h2:mem:grantcompliance;DB_CLOSE_DELAY=-1}
+  flyway:
+    enabled: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+grantcompliance:
+  auth:
+    username: ${GRANT_AUTH_USERNAME}
+    password: ${GRANT_AUTH_PASSWORD}
+  rules:
+    annual-donor-limit: 500000
+    political-keywords:
+      - Politics
+  guidestar:
+    mock:
+      organizations:
+        - Red Cross
+  ai:
+    provider: stub

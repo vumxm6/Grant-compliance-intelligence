@@ -5,10 +5,10 @@ project:
   domain: "grant-compliance-intelligence"
 
 modules:
-  api: "<api-module-root>"
+  api: "modules/api"
   api_language: java   # java | python — default for /implement-api when the flag is omitted
-  ui: "<ui-module-root>"
-  openapi: "contracts/openapi/<service>-v1.yaml"
+  ui: "modules/ui"
+  openapi: "contracts/openapi/grant-compliance-v1.yaml"
   python: "<python-module-root>"   # optional
   infra: "infra/terraform"         # optional
 
@@ -68,12 +68,12 @@ local_stack:
 
 evals:
   root: evals/product
-  rule_source: artifacts/brd/<module>-BRD.md   # or story pack path
+  rule_source: artifacts/brd/donor-grant-compliance-portal-BRD-draft.md   # Accepted per docs/harness/decisions.md
   rule_id_pattern: "(FR|BR|NFR|INT)-[0-9]+"
   status: evals/product/STATUS.md
   results: evals/product/results/
   factory_root: evals/factory
   test_commands:
-    api: "cd <api-module-root> && mvn test"
-    ui: "cd <ui-module-root> && npm test"
-    e2e: "cd <ui-module-root> && npm run test:e2e"
+    api: "cd modules/api && mvn test"
+    ui: "cd modules/ui && npm test"
+    e2e: "cd modules/ui && npm run test:e2e"

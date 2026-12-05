@@ -1,0 +1,233 @@
+/* Visual language from artifacts/design/2026-12-04-design-brief.md. Colors approximate (UIG-03).
+   Contrast notes (UIG-08), WCAG relative-luminance estimates:
+   - placeholder #4a5052 on field #cdcdcd is about 5.2:1 (the reference's #6b7274 is about 3.1:1, so it was darkened)
+   - white on button #4c7f88 is about 4.5:1 (bold, large text: passes 3:1)
+   - white on #8d3b33 and #2f7a5b badges is above 5:1 */
+:root {
+  --bg-light: #3a8590;
+  --bg-dark: #0f2d34;
+  --card: #0e2226;
+  --field: #cdcdcd;
+  --field-icon: #dcdcdc;
+  --placeholder: #4a5052;
+  --button: #4c7f88;
+  --heading: #d6eceb;
+  --label: #9fc4c8;
+  --negative: #8d3b33;
+  --positive: #2f7a5b;
+  --error-text: #f2a79b;
+  --focus: #bfeaf0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; /* final font open: UIG-03 */
+  color: var(--heading);
+  background:
+    radial-gradient(ellipse at 80% 12%, var(--bg-light) 0%, transparent 55%),
+    linear-gradient(160deg, #1f5963 0%, var(--bg-dark) 100%);
+  background-attachment: fixed;
+  background-color: var(--bg-dark);
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 40px;
+  padding: 48px 16px 64px;
+}
+
+.screen {
+  width: 100%;
+  max-width: 470px;
+}
+
+.screen-title {
+  margin: 0 0 32px;
+  text-align: center;
+  font-size: 1.6rem;
+  font-weight: 300;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--heading);
+}
+
+.card {
+  background: var(--card);
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label,
+.result-label {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--label);
+}
+
+.field-row {
+  display: flex;
+  align-items: stretch;
+}
+
+.field-icon {
+  flex: 0 0 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--field-icon);
+  color: #2b3335;
+}
+
+.field-row input,
+.field-row textarea {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--field);
+  color: #1b2224;
+  padding: 0 16px;
+  min-height: 44px;
+  font: inherit;
+}
+
+.field-row textarea {
+  padding-top: 12px;
+  min-height: 96px;
+  resize: vertical;
+}
+
+.field-row input::placeholder,
+.field-row textarea::placeholder {
+  color: var(--placeholder);
+  opacity: 1;
+}
+
+input:focus-visible,
+textarea:focus-visible,
+button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.primary-button {
+  min-height: 46px;
+  border: 0;
+  border-radius: 0;
+  background: var(--button);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.primary-button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.error-slot {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--error-text);
+}
+
+.result-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.result-grid .result-label {
+  margin-bottom: 10px;
+}
+
+.badge {
+  display: inline-block;
+  padding: 10px 14px;
+  min-width: 84px;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.badge-negative {
+  background: var(--negative);
+}
+
+.badge-positive {
+  background: var(--positive);
+}
+
+.risk-slot {
+  min-height: 38px;
+}
+
+.failed-rules {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  border-top: 1px solid #25444a;
+}
+
+.failed-rules li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  padding: 12px 0 12px 20px;
+  border-bottom: 1px solid #25444a;
+  position: relative;
+}
+
+.failed-rules li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 18px;
+  width: 8px;
+  height: 8px;
+  background: #d9695d;
+}
+
+.rule-id {
+  font-weight: 600;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

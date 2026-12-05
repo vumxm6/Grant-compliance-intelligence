@@ -1,0 +1,521 @@
+openapi: 3.0.3
+info:
+  title: Grant Compliance Intelligence API
+  version: 1.0.0
+  description: |
+    Versioned contract (v1, info.version 1.0.0) for the donor grant compliance portal API.
+    Sources: artifacts/brd/donor-grant-compliance-portal-BRD-draft.md v0.4, artifacts/sprints/S1-plan.md.
+    Compliance outcomes come only from the deterministic Validation Engine (BR-006, BR-005); AI is advisory
+    (risk, explanation, extraction). Nothing is submitted by the AI (BR-008).
+
+    Conventions
+    - Base path: /api/v1.
+    - Auth: opaque bearer token from POST /api/v1/auth/login on every operation except login (FR-001, AC-011).
+    - Money: JSON number. Currency is not stated in the BRD (DQ-014, open; USD assumed from "$" in examples only).
+    - Dates: submittedOn is an ISO-8601 calendar date (format date), UTC (ASSUMPTION-API-09, DQ-API-06).
+    - No pagination on the history list (not specified in the BRD; DQ-API-09 covers visibility scope).
+    - Idempotency: none defined; each POST /grant-submissions creates a new immutable audit record (BR-009).
+    - Errors never carry stack traces, credentials or submitted payload text.
+
+    Error envelope and catalog (ASSUMPTION-API-08, DQ-API-05, owner Architect)
+    Every non-2xx response body is ErrorResponse: {"code": "<CODE>", "message": "<text>"}.
+
+    | HTTP | code | When |
+    |------|------|------|
+    | 400 | VALIDATION_ERROR | Missing or blank required field, unreadable JSON body, amount missing (FR-002). Message is "Invalid fields: <sorted field names>", "Malformed request body" for unreadable JSON, or "amount is required" when amount is null. |
+    | 401 | UNAUTHORIZED | Missing or invalid bearer token on a protected operation; wrong credential on login (FR-001, AC-011). |
+    | 404 | NOT_FOUND | submissionId does not exist (FR-007). |
+    | 409 | NOT_REJECTED | Explain Rejection requested for a submission whose outcome is not Rejected (FR-007; DQ-009: only Rejected is explained). |
+    | 503 | AI_UNAVAILABLE | AI gateway failed or timed out on explanation or extraction (ASSUMPTION-API-02, DQ-API-02). |
+    | 500 | INTERNAL_ERROR | Unexpected server error; generic message only. |
+
+    A failed compliance rule is NOT an error: POST /grant-submissions answers 201 with outcome Rejected (FR-004, FR-005).
+
+    Assumptions and open questions that affect the shape
+    - ASSUMPTION-API-02 / DQ-API-02: if AI is unavailable, a Rejected submission is stored with riskLevel null (absent);
+      an Approved one is always Low (BR-010); explanation and extraction answer 503 AI_UNAVAILABLE. AI timeout budget DQ-API-07.
+    - ASSUMPTION-API-07 / DQ-API-03: mock login issues an opaque in-memory bearer token; no expiry, logout or roles;
+      the donor is that single login's username.
+    - ASSUMPTION-API-08 / DQ-API-05: the {code,message} envelope and the status mapping above.
+    - DQ-014: currency unspecified. DQ-API-04: field length limits and amount sign/zero unspecified.
+    - DQ-API-09 / DQ-011: GET history returns every submission, not only the caller's.
+    - DQ-009: explanation is not persisted (ASSUMPTION-API-04). DQ-010: extraction of missing parts returns null parts.
+    - DQ-017 / DQ-API-08: organization match is exact on the submitted name (ASSUMPTION-API-10).
+    - DQ-019 / ASSUMPTION-S1-05: BR-003 keyword match is case-insensitive substring.
+    - DQ-020 / ASSUMPTION-API-05 / ASSUMPTION-API-06: risk derivation details open; Approved => Low, keyword hit => High, else AI.
+  x-assumptions:
+    - id: ASSUMPTION-API-02
+      dq: DQ-API-02
+      note: AI unavailable gives riskLevel null on Rejected, Low on Approved, and 503 AI_UNAVAILABLE on explanation and extraction.
+    - id: ASSUMPTION-API-07
+      dq: DQ-API-03
+      note: Opaque in-memory bearer token from mock login; no expiry, logout or roles.
+    - id: ASSUMPTION-API-08
+      dq: DQ-API-05
+      note: Error envelope is {code,message}; status mapping per the catalog in info.description.
+    - id: DQ-014
+      note: Currency is not stated in the BRD.
+servers:
+  - url: /
+    description: Relative to the API host (no host specified; DQ-API-10 covers UI wiring).
+tags:
+  - name: Auth
+  - name: Grant submissions
+  - name: Grant extraction
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Mock login with the single admin account
+      description: |
+        FR-001, AC-011. Returns an opaque bearer token (ASSUMPTION-API-07, DQ-API-03).
+        The only unauthenticated operation. A wrong credential answers 401 UNAUTHORIZED.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            examples:
+              login:
+                summary: Placeholder values only (no real credential)
+                value:
+                  username: example-user
+                  password: example-password
+      responses:
+        '200':
+          description: Login succeeded (AC-011).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+              examples:
+                ok:
+                  value:
+                    token: example-opaque-token
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          description: Wrong credential (AC-011, FR-001).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                badCredential:
+                  value:
+                    code: UNAUTHORIZED
+                    message: Invalid credentials
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/grant-submissions:
+    get:
+      tags: [Grant submissions]
+      operationId: listGrantSubmissions
+      summary: Audit history of submissions
+      description: |
+        FR-009, AC-008, BR-009. Each item shows outcome, riskLevel and failedRules.
+        Returns every submission (DQ-API-09 / DQ-011 open: own-vs-all visibility). No pagination defined.
+      responses:
+        '200':
+          description: Submissions recorded in the audit trail.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GrantSubmissionResponse'
+              examples:
+                history:
+                  value:
+                    - id: 3f2b8c1e-5a47-4d8e-9b0a-1c2d3e4f5a6b
+                      amount: 15000
+                      organization: Red Cross
+                      purpose: disaster relief
+                      donorUsername: example-user
+                      submittedOn: '2026-12-04'
+                      outcome: Approved
+                      riskLevel: Low
+                      rulesApplied: BR-001,BR-002,BR-003,BR-004
+                      failedRules: ''
+                      failedRuleDetails: ''
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Grant submissions]
+      operationId: createGrantSubmission
+      summary: Submit a grant for compliance validation
+      description: |
+        FR-002, FR-003, FR-004, FR-005, FR-006, FR-008, BR-005, BR-006, BR-007, BR-009, BR-010.
+        One validation path for manual and NL-extracted values (BR-007, AC-006). The Validation Engine evaluates every
+        rule BR-001..BR-004 (FR-003); outcome is Approved iff all pass, else Rejected, independent of AI (BR-006, AC-009).
+        Risk is assessed after validation (FR-012): Approved is always Low (BR-010, AC-014); a Rejected grant gets Low or High
+        and may be null if AI is unavailable (ASSUMPTION-API-02, DQ-API-02). The record is stored immutably (FR-008, AC-008).
+        A Rejected outcome is returned with 201, not as an error. Only amount, organization and purpose are client inputs;
+        all other request properties are readOnly and ignored. Currency unspecified (DQ-014).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GrantSubmissionRequest'
+            examples:
+              valid:
+                summary: Valid grant (AC-002)
+                value:
+                  amount: 15000
+                  organization: Red Cross
+                  purpose: disaster relief
+              overLimit:
+                summary: Amount above 25000 (BR-001, AC-003, AC-007)
+                value:
+                  amount: 30000
+                  organization: Red Cross
+                  purpose: disaster relief
+      responses:
+        '201':
+          description: Submission validated and recorded; outcome may be Approved or Rejected.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GrantSubmissionResponse'
+              examples:
+                approved:
+                  summary: 15000 to Red Cross for disaster relief (AC-002)
+                  value:
+                    id: 3f2b8c1e-5a47-4d8e-9b0a-1c2d3e4f5a6b
+                    amount: 15000
+                    organization: Red Cross
+                    purpose: disaster relief
+                    donorUsername: example-user
+                    submittedOn: '2026-12-04'
+                    outcome: Approved
+                    riskLevel: Low
+                    rulesApplied: BR-001,BR-002,BR-003,BR-004
+                    failedRules: ''
+                    failedRuleDetails: ''
+                rejectedBr001:
+                  summary: 30000 rejected by BR-001 (AC-003; High per ASSUMPTION-API-05)
+                  value:
+                    id: 7a9d0e42-61b3-4c55-8f21-0b9c8d7e6f50
+                    amount: 30000
+                    organization: Red Cross
+                    purpose: disaster relief
+                    donorUsername: example-user
+                    submittedOn: '2026-12-04'
+                    outcome: Rejected
+                    riskLevel: High
+                    rulesApplied: BR-001,BR-002,BR-003,BR-004
+                    failedRules: BR-001
+                    failedRuleDetails: Grant amount must be less than or equal to 25000
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/grant-submissions/{submissionId}/explanation:
+    post:
+      tags: [Grant submissions]
+      operationId: explainRejection
+      summary: Explain Rejection for a rejected submission
+      description: |
+        FR-007, AC-004, FR-012. AI-generated explanation referencing each failed rule id, based on the stored failed-rule
+        details. Only Rejected submissions can be explained (409 NOT_REJECTED; DQ-009). Explanation is not persisted
+        (ASSUMPTION-API-04). AI failure answers 503 AI_UNAVAILABLE (ASSUMPTION-API-02, DQ-API-02). No request body.
+      parameters:
+        - name: submissionId
+          in: path
+          required: true
+          description: Id of an existing submission (GrantSubmissionResponse.id).
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Explanation generated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExplanationResponse'
+              examples:
+                explained:
+                  value:
+                    submissionId: 7a9d0e42-61b3-4c55-8f21-0b9c8d7e6f50
+                    explanation: 'This grant was rejected because it failed: BR-001 (Grant amount must be less than or equal to 25000)'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Unknown submission id (FR-007).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                notFound:
+                  value:
+                    code: NOT_FOUND
+                    message: Submission not found
+        '409':
+          description: Submission is not Rejected (FR-007, DQ-009).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                notRejected:
+                  value:
+                    code: NOT_REJECTED
+                    message: Only rejected submissions can be explained
+        '503':
+          $ref: '#/components/responses/AiUnavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/grant-extractions:
+    post:
+      tags: [Grant extraction]
+      operationId: extractGrantFields
+      summary: Extract amount, organization and purpose from plain language
+      description: |
+        FR-010, AC-005, BR-008, FR-011, DQ-010. Returns values only to pre-populate the form; nothing is validated or
+        saved here and the AI never submits (BR-008, AC-006). The donor then submits through POST /grant-submissions
+        (BR-007). Parts that cannot be extracted are null, with no error (DQ-010 open). AI failure answers
+        503 AI_UNAVAILABLE (ASSUMPTION-API-02, DQ-API-02).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExtractionRequest'
+            examples:
+              sentence:
+                value:
+                  text: I want to donate $15,000 to Red Cross for disaster relief.
+      responses:
+        '200':
+          description: Extracted values (AC-005).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtractionResponse'
+              examples:
+                extracted:
+                  value:
+                    amount: 15000
+                    organization: Red Cross
+                    purpose: disaster relief
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/AiUnavailable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Opaque token returned by login (ASSUMPTION-API-07, DQ-API-03). Not a JWT.
+  responses:
+    ValidationError:
+      description: Missing or blank required field, or unreadable body (FR-002; ASSUMPTION-API-08).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            missingField:
+              value:
+                code: VALIDATION_ERROR
+                message: "Invalid fields: organization"
+    Unauthorized:
+      description: Missing or invalid bearer token (FR-001, AC-011).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            unauthorized:
+              value:
+                code: UNAUTHORIZED
+                message: Authentication required
+    AiUnavailable:
+      description: AI gateway failed or timed out (ASSUMPTION-API-02, DQ-API-02).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            aiDown:
+              value:
+                code: AI_UNAVAILABLE
+                message: AI service unavailable
+    InternalError:
+      description: Unexpected server error; generic message, no stack trace.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            internal:
+              value:
+                code: INTERNAL_ERROR
+                message: Internal error
+  schemas:
+    ErrorResponse:
+      type: object
+      description: Error envelope (ASSUMPTION-API-08, DQ-API-05).
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum: [VALIDATION_ERROR, UNAUTHORIZED, NOT_FOUND, NOT_REJECTED, AI_UNAVAILABLE, INTERNAL_ERROR]
+        message:
+          type: string
+    LoginRequest:
+      type: object
+      description: FR-001. Both fields are required and non-blank.
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+          format: password
+    LoginResponse:
+      type: object
+      description: Opaque bearer token (ASSUMPTION-API-07).
+      required: [token]
+      properties:
+        token:
+          type: string
+    GrantSubmissionRequest:
+      type: object
+      description: |
+        FR-002. Client inputs are amount, organization and purpose only. Every other property is server-computed,
+        readOnly, and ignored if sent. Amount sign/zero and length limits are unspecified (DQ-API-04); currency DQ-014.
+      required: [amount, organization, purpose]
+      properties:
+        id:
+          type: string
+          readOnly: true
+        amount:
+          type: number
+          description: Grant amount (BR-001 limit 25000 inclusive, AC-007). Currency unspecified (DQ-014).
+          example: 15000
+        organization:
+          type: string
+          minLength: 1
+          description: Grantee organization (BR-002); matched exactly as submitted (ASSUMPTION-API-10).
+          example: Red Cross
+        purpose:
+          type: string
+          minLength: 1
+          description: Grant purpose (BR-003 keyword check).
+          example: disaster relief
+        donorUsername:
+          type: string
+          readOnly: true
+        submittedOn:
+          type: string
+          format: date
+          readOnly: true
+        outcome:
+          type: string
+          readOnly: true
+        riskLevel:
+          type: string
+          readOnly: true
+        rulesApplied:
+          type: string
+          readOnly: true
+        failedRules:
+          type: string
+          readOnly: true
+        failedRuleDetails:
+          type: string
+          readOnly: true
+    GrantSubmissionResponse:
+      type: object
+      description: |
+        Audit record of a submission (FR-004, FR-005, FR-006, FR-008, FR-009, BR-009). Immutable once stored.
+      required: [id, amount, organization, purpose, donorUsername, submittedOn, outcome, rulesApplied, failedRules, failedRuleDetails]
+      properties:
+        id:
+          type: string
+          description: Application-generated UUID string (ASSUMPTION-API-11).
+        amount:
+          type: number
+          description: Currency unspecified (DQ-014).
+        organization:
+          type: string
+        purpose:
+          type: string
+        donorUsername:
+          type: string
+          description: Username of the logged-in donor (ASSUMPTION-API-07).
+        submittedOn:
+          type: string
+          format: date
+          description: UTC calendar date of submission (ASSUMPTION-API-09).
+        outcome:
+          type: string
+          enum: [Approved, Rejected]
+          description: Set only by the Validation Engine (BR-006).
+        riskLevel:
+          type: string
+          nullable: true
+          enum: [Low, High, null]
+          description: |
+            FR-006, AC-012, BR-010 (Approved is always Low). Null when AI was unavailable on a Rejected grant
+            (ASSUMPTION-API-02, DQ-API-02).
+        rulesApplied:
+          type: string
+          description: Comma-separated ids of every rule evaluated, e.g. BR-001,BR-002,BR-003,BR-004 (FR-003, FR-008).
+        failedRules:
+          type: string
+          description: Comma-separated ids of failed rules; empty string when none (FR-005).
+        failedRuleDetails:
+          type: string
+          description: Failure messages joined by "; " in the same order as failedRules; empty string when none (FR-005).
+    ExplanationResponse:
+      type: object
+      description: FR-007, AC-004. Not persisted (ASSUMPTION-API-04, DQ-009).
+      required: [submissionId, explanation]
+      properties:
+        submissionId:
+          type: string
+        explanation:
+          type: string
+    ExtractionRequest:
+      type: object
+      description: FR-010. Plain-language request text.
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          example: I want to donate $15,000 to Red Cross for disaster relief.
+    ExtractionResponse:
+      type: object
+      description: FR-010, AC-005. Parts that could not be extracted are null (DQ-010 open).
+      properties:
+        amount:
+          type: number
+          nullable: true
+          description: Currency unspecified (DQ-014).
+        organization:
+          type: string
+          nullable: true
+        purpose:
+          type: string
+          nullable: true

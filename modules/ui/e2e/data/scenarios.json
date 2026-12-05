@@ -1,0 +1,20 @@
+{
+  "rejectedUnapprovedOrganization": {
+    "tc": "TC-UI-057",
+    "grant": { "amount": "15000", "organization": "Unknown Charity", "purpose": "disaster relief" },
+    "expected": { "outcome": "Rejected", "riskLevel": "High", "failedRulesContain": ["BR-002"], "failedRulesNotContain": ["BR-001"] }
+  },
+  "rejectedPoliticalPurpose": {
+    "tc": "TC-UI-058",
+    "grant": { "amount": "15000", "organization": "Red Cross", "purpose": "Politics fundraising event" },
+    "expected": { "outcome": "Rejected", "riskLevel": "High", "failedRulesContain": ["BR-003"], "failedRulesNotContain": ["BR-001"] }
+  },
+  "annualLimit": {
+    "tc": "TC-UI-059",
+    "approvedRuns": 20,
+    "approvedGrant": { "amount": "25000", "organization": "Red Cross", "purpose": "disaster relief" },
+    "overLimitGrant": { "amount": "1", "organization": "Red Cross", "purpose": "disaster relief" },
+    "expectedApproved": { "outcome": "Approved" },
+    "expectedOverLimit": { "outcome": "Rejected", "failedRulesContain": ["BR-004"], "failedRulesNotContain": ["BR-001"] }
+  }
+}

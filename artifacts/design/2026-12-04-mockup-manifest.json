@@ -1,0 +1,19 @@
+{
+  "feature": "Login, grant submission form, result view",
+  "sp_id": "SP-09",
+  "sprint_plan": "artifacts/sprints/S1-plan.md",
+  "reference_url": null,
+  "reference_source": "operator screenshot supplied in session (login screen only, source site unknown)",
+  "mockup_path": "artifacts/design/2026-12-04-sp09-login-grant-form-result-mockup.png",
+  "design_brief": "artifacts/design/2026-12-04-design-brief.md",
+  "capture_path": "artifacts/design/2026-12-04-reference-capture.png",
+  "viewport": "desktop",
+  "frames": [
+    { "name": "login", "fr": ["FR-001"], "ac": ["AC-001", "AC-011"] },
+    { "name": "grant-form", "fr": ["FR-002"], "ac": ["AC-006"] },
+    { "name": "result", "fr": ["FR-004", "FR-005", "FR-006"], "ac": ["AC-002", "AC-003", "AC-012", "AC-014"], "br": ["BR-010"] }
+  ],
+  "excluded": ["SP-10 Explain Rejection and audit history", "SP-11 natural language input"],
+  "open_gaps": ["UIG-01", "UIG-02", "UIG-03", "UIG-04", "UIG-05", "UIG-06", "UIG-07", "UIG-08"],
+  "status": "ready-for-implement-ui"
+}
